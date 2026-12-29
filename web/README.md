@@ -2,7 +2,21 @@
 
 本机单用户工具。上传 MP4、JPG 或 PNG，选择已有 YOLO 框，或者让本机可信模型生成框。页面支持预览、拖动视频、下载无声 H.264 MP4 或 JPEG、导出逐帧标签和删除结果。视频轨迹只表示相邻画面中的位置关联。
 
-## 快速验证
+## 启动猪群实拍检测
+
+后端仓库含一份 [792 KB 的自训单类 CNN](pig/README.md)。它输出兼容 YOLOv5 的检测框，使用 CPU 即可离线推理。在后端仓库根目录执行以下 PowerShell 命令。
+
+~~~powershell
+python -m pip install -r web/requirements.txt
+$env:YOLOV5_ONNX = (Resolve-Path web/pig/pig.onnx).Path
+python -m web.app
+~~~
+
+在 macOS 或 Linux 上安装相同依赖后，执行 `YOLOV5_ONNX=web/pig/pig.onnx python -m web.app`。打开 <http://127.0.0.1:5000/> 或启动配套的 [Vue 网页](https://github.com/c1519278237/yolov5_frontend)，选择「模型检测」并上传图片或 MP4。
+
+按[模型卡](pig/README.md)可生成实录所用的 PigTrack-0001-081-149.mp4。素材取自 Jonathan Henrich 等 [PigTrack](https://huggingface.co/datasets/jonaden/pig-detection-and-tracking)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）第 0001 组最后 69 帧，转码后由本机模型逐帧检测并叠加轨迹。实测 939 个预测框、42 个轨迹段。轨迹段数无法直接作为猪只数量。
+
+## 不加载模型的标签回放
 
 在仓库根目录使用独立的 Python 3.11 环境。保留仓库原有的 YOLOv5 训练依赖和 GPL-3.0 许可。此网页使用独立依赖，不需要安装完整训练环境。
 
@@ -20,7 +34,7 @@ python -m web.app
 ## 两种输入
 
 - 已有标签：提交多个 TXT 或一个未加密 ZIP。视频命名为 `clip_1.txt`、`clip_2.txt` 等，也接受 `1.txt`。从 1 起算，前缀统一。没有对应文件的帧或空文件按无框处理。重复号、越界号、混合前缀和非法行会被拒绝。图片只需单个 TXT。每行是 `class x_center y_center width height [confidence]`，类别为非负整数，后续字段归一化到 [0, 1]，宽高必须大于零。示例行 `0 0.5 0.6 0.15 0.1`。
-- 本地检测：启动前设置环境变量 `YOLOV5_ONNX` 指向可信的独立 YOLOv5 ONNX 文件。需支持单张 640×640 RGB 输入及原始输出 `[1, N, 5 + 类别数]`，框为输入像素坐标。OpenCV DNN 执行前向推理，置信度为目标性乘类别概率，阈值 0.25，同类 NMS IoU 阈值 0.45。只保留置信度最高的 160 个框。未提供模型时明确禁用此模式。服务不接受上传模型，不加载 PyTorch pickle，不下载权重。实际识别猪群需要匹配的类别和训练权重。
+- 本地检测：启动前设置环境变量 `YOLOV5_ONNX` 指向可信的 YOLOv5 兼容 ONNX 文件。需支持单张 640×640 RGB 输入及原始输出 `[1, N, 5 + 类别数]`，框为输入像素坐标。OpenCV DNN 执行前向推理，置信度为目标性乘类别概率，阈值 0.25，同类 NMS IoU 阈值 0.45。只保留置信度最高的 160 个框。未提供模型时明确禁用此模式。服务不接受上传模型，不加载 PyTorch pickle，不下载权重。随仓库提供的模型只有猪这一类，编号为 0。
 
 两条路径均生成可重新提交的 ZIP，每帧一个 `frame_N.txt`，保留可选置信度，空帧也写空文件。轨迹 ID 仅叠加到输出画面。按同类中心距离由小到大做一对一分配，单帧门限取 20 像素与画面对角线 4.5% 的较大值，按间隔帧数放宽。最多容忍连续缺失两帧，恢复时清空尾迹，避免跨空帧连线。每条轨迹最多画 15 段。交叉、遮挡和快速移动可能导致身份交换或重编号。移动镜头和跨镜头跟踪未做补偿。
 

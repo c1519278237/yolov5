@@ -89,7 +89,7 @@ el('job').onchange = () => {
   const existing = el('labelsMode').checked;
   el('labelBox').hidden = !existing;
   el('labels').disabled = !existing;
-  el('help').textContent = existing ? '视频标签帧号从 1 开始。此模式使用已有框，不运行模型。' : '使用本地 YOLOv5 ONNX 模型检测，再按中心点关联轨迹。';
+  el('help').textContent = existing ? '视频标签帧号从 1 开始。此模式使用已有框，不运行模型。' : '使用本地 ONNX 模型检测，再按中心点关联轨迹。';
   el('run').textContent = existing ? '合成轨迹' : '开始检测';
   el('mediaName').textContent = el('source').files[0]?.name || '选择文件';
   const files = el('labels').files;

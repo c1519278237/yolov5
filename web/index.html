@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>猪群轨迹分析 · YOLOv5</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#122943;font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif}
+header{background:white;border-bottom:1px solid #dbe3ed}.wrap{max-width:1360px;margin:auto;padding:0 4vw}
+nav,.row,.buttons,.brand,.status{display:flex;align-items:center;gap:12px}nav,.row{justify-content:space-between}nav{height:76px}
+.brand{font-size:20px;font-weight:700;letter-spacing:.2px}.brand svg{width:38px;height:38px}
+.status{color:#356358;font-size:14px;gap:8px}.status:before{content:"";display:block;border-radius:50%;background:#24a47d;width:8px;height:8px}
+main{padding:34px 0}.grid{display:grid;grid-template-columns:320px minmax(0,1fr);gap:24px;align-items:start}
+section{background:white;border:1px solid #dbe3ed;border-radius:16px;box-shadow:0 5px 12px #172d4705;overflow:hidden;padding:24px}
+h1,h2,h3,p{margin:0}h1,h2{font-size:21px;line-height:1.5}h3{font-size:15px}
+.subtle,small{color:#536a82;font-size:14px}form{display:grid;gap:20px}.choice{display:flex;gap:4px;padding:4px;background:#eef3f9;border-radius:9px}
+.choice label{flex:1;text-align:center;cursor:pointer}.choice span{display:block;border-radius:6px;padding:7px 4px}
+.choice input:checked+span{background:white;color:#1659b4;box-shadow:0 1px 5px #112c5322;font-weight:600}
+.choice input:disabled+span{color:#71839a;cursor:not-allowed}.sr{position:absolute;width:1px;height:1px;opacity:0}
+.choice input:focus-visible+span,.upload:focus-within{outline:2px solid #1874d1}
+.upload{display:grid;justify-items:center;gap:4px;text-align:center;padding:17px 10px;margin-top:8px;cursor:pointer;background:#f7faff;border:1px dashed #abc3e1;border-radius:10px;color:#235d9f}
+.upload:hover{border-color:#266ecc}.upload svg{width:25px;height:25px;stroke:currentColor;fill:none;stroke-width:1.7}
+.upload b{max-width:220px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;font-weight:600}
+button,a{font:inherit;cursor:pointer;border:0;background:transparent;text-decoration:none;color:#1857a5;border-radius:8px}
+button:disabled{opacity:.65;cursor:wait}#run{background:#2063bf;color:white;padding:11px;font-weight:600}
+#run:hover{background:#164e9a}#help{font-size:13px;margin-top:-6px}.badge{background:#e9f2ff;color:#20589d;font-size:13px;border-radius:6px;padding:4px 10px}
+#screen{position:relative;display:grid;place-items:center;aspect-ratio:16/9;background:#102237;color:#c3d2e5;border-radius:10px;margin-top:17px;overflow:hidden}
+#screen>*{grid-area:1/1}video,img{display:block;width:100%;height:100%;object-fit:contain;position:absolute;inset:0}
+[hidden]{display:none!important}.buttons{flex-wrap:wrap}a{font-weight:600;padding:7px 14px;border:1px solid #c8d8ec}a:hover{background:#eff6ff}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);padding:21px 0;margin:0;border-bottom:1px solid #e4ebf3}
+.stats div+div{border-left:1px solid #e4ebf3;padding-left:22px}dt{font-size:14px;color:#536a82}dd{font:600 26px/1.3 "Segoe UI",sans-serif;margin:3px 0 0;font-variant-numeric:tabular-nums}
+.actions{margin-top:19px}#remove{color:#5c7187}#notice{margin-top:16px;font-size:14px;color:#536a82}#notice.error{color:#a22129}
+@media(max-width:930px){.grid{grid-template-columns:1fr}section{padding:18px}.wrap{padding:0 16px}main{padding:18px 0}form{gap:12px}.upload{padding:10px 6px}.brand{font-size:17px}.status{font-size:12px}.stats div+div{padding-left:10px}dd{font-size:21px}.actions{flex-wrap:wrap}a{padding:6px 10px}dt{font-size:12px}}
+</style>
+</head>
+<body>
+<header><nav class="wrap"><div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#1862bd"/><path fill="none" stroke="white" stroke-width="2" d="M9 16V9h7m8 0h7v7m0 8v7h-7m-8 0H9v-7m4-1 6-5 5 4 4-6"/><circle cx="28" cy="16" r="3" fill="#7bf5d4"/></svg>猪群轨迹分析</div><span class="status">本机处理</span></nav></header>
+<div class="wrap"><main>
+<div class="grid">
+<section>
+<form id="job">
+<h1>分析设置</h1>
+<div class="choice">
+<label><input class="sr" id="labelsMode" name="mode" value="labels" type="radio" checked><span>已有标签</span></label>
+<label><input class="sr" id="detectMode" name="mode" value="detect" type="radio" disabled><span>模型检测</span></label>
+</div>
+<div><h3>视频或图片</h3><label class="upload">
+<input class="sr" type="file" id="source" name="file" accept=".mp4,.jpg,.jpeg,.png" required>
+<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M10 9v6l5-3z"/></svg>
+<b id="mediaName">选择文件</b><small>MP4、JPG 或 PNG</small></label></div>
+<div id="labelBox"><h3>YOLO 标签</h3><label class="upload">
+<input class="sr" type="file" name="labels" id="labels" accept=".txt,.zip" multiple required>
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2h11l5 5v15H4zM14 2v6h6M8 12h8M8 16h6"/></svg>
+<b id="labelName">选择逐帧标签</b><small>单个 ZIP 或多个 TXT</small></label></div>
+<p class="subtle" id="help">视频标签帧号从 1 开始。此模式使用已有框，不运行模型。</p>
+<button id="run">合成轨迹</button>
+</form>
+<p id="notice" role="status">单次上传总量不超过 96 MiB。</p>
+</section>
+<section id="output">
+<div class="row"><h2 id="resultTitle">结果预览</h2><span class="badge" id="badge">等待输入</span></div>
+<div id="screen"><p id="empty">选择文件后，在此查看结果</p>
+<video hidden controls muted playsinline aria-label="轨迹回放"></video>
+<img hidden alt="检测框与编号"></div>
+<div id="summary" hidden>
+<dl class="stats">
+<div><dt>总帧数</dt><dd id="frames"></dd></div><div><dt>检测框</dt><dd id="boxes"></dd></div>
+<div><dt>轨迹数</dt><dd id="tracks"></dd></div><div><dt>无框帧</dt><dd id="blank"></dd></div>
+</dl>
+<div class="row actions"><div class="buttons"><a id="download" download>下载结果</a><a id="export" download>下载标签</a></div>
+<button id="remove" type="button">删除结果</button></div>
+</div>
+</section>
+</div>
+</main></div>
+<script>
+const el = id => document.getElementById(id);
+const video = document.querySelector('video'), image = document.querySelector('img');
+let job = null;
+const notice = (message, error = false) => {
+  el('notice').textContent = message;
+  el('notice').classList.toggle('error', error);
+};
+fetch('/api/status').then(r => r.json()).then(data => {
+  el('detectMode').disabled = !data.detection;
+  if (!data.detection) notice('未配置本地 ONNX 模型，支持已有标签回放。');
+}).catch(() => notice('无法连接本机服务。', true));
+el('job').onchange = () => {
+  const existing = el('labelsMode').checked;
+  el('labelBox').hidden = !existing;
+  el('labels').disabled = !existing;
+  el('help').textContent = existing ? '视频标签帧号从 1 开始。此模式使用已有框，不运行模型。' : '使用本地 YOLOv5 ONNX 模型检测，再按中心点关联轨迹。';
+  el('run').textContent = existing ? '合成轨迹' : '开始检测';
+  el('mediaName').textContent = el('source').files[0]?.name || '选择文件';
+  const files = el('labels').files;
+  el('labelName').textContent = files.length > 1 ? files.length + ' 个标签文件' : files[0]?.name || '选择逐帧标签';
+};
+async function removeJob(){
+  if(!job) return;
+  video.pause();
+  video.removeAttribute('src'); video.load(); image.removeAttribute('src');
+  const response = await fetch('/api/jobs/' + job.id, {method:'DELETE'});
+  if(!response.ok && response.status !== 404) throw Error('结果正在使用，请暂停下载后重试。');
+  job = null;
+  video.hidden = image.hidden = el('summary').hidden = true;
+  el('empty').hidden = false; el('resultTitle').textContent = '结果预览'; el('badge').textContent = '等待输入';
+}
+el('remove').onclick = async () => {
+  try { await removeJob(); notice('已删除本机结果。'); }
+  catch(e) { notice(e.message, true); }
+};
+el('job').onsubmit = async event => {
+  event.preventDefault();
+  if(job && !confirm('重新处理会删除当前结果，请先下载需要的文件。继续吗？')) return;
+  const body = new FormData(event.currentTarget);
+  el('run').disabled = el('remove').disabled = true;
+  try {
+    await removeJob();
+    notice('正在逐帧处理，请保持当前页面打开。');
+    const response = await fetch('/api/jobs', {method:'POST', body});
+    const data = await response.json();
+    if(!response.ok) throw Error(data.error);
+    job = data;
+    const isVideo = job.kind === 'video';
+    el('empty').hidden = true; el('summary').hidden = false;
+    el('resultTitle').textContent = isVideo ? '轨迹回放' : '图片结果';
+    el('badge').textContent = (job.mode === 'labels' ? '已有标签' : '模型检测') + (isVideo ? ' · ' + job.fps + ' fps' : '');
+    const media = isVideo ? video : image;
+    media.hidden = false; media.src = job.preview_url;
+    for(const key of ['frames','boxes','tracks']) el(key).textContent = job[key];
+    el('blank').textContent = job.empty_frames;
+    el('download').href = job.download_url; el('export').href = job.labels_url;
+    notice('结果保留 1 小时。轨迹编号仅表示位置关联，遮挡或交叉时可能变化。');
+    if(matchMedia('(max-width:930px)').matches) el('output').scrollIntoView();
+  } catch(e) { notice(e.message || '处理失败，请重试。', true); }
+  finally { el('run').disabled = el('remove').disabled = false; }
+};
+</script>
+</body>
+</html>
